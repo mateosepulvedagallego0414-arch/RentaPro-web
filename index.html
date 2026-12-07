@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RentaPro | Gestión Contable y Declaraciones de Renta</title>
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <!-- SDK Oficial de Supabase JS v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+    <!-- PANTALLA DE BLOQUEO POR PIN -->
+    <div id="pinLockScreen" class="pin-overlay hidden">
+        <div class="pin-card">
+            <img src="logo.svg" alt="Logo" class="pin-logo">
+            <h2 id="pinDespachoTitle">Gestión Tributaria & Contable</h2>
+            <p class="pin-subtitle">Ingresa tu PIN de seguridad para acceder a la cartera de clientes</p>
+            <form id="pinForm" class="pin-form">
+                <input type="password" id="pinInput" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off" required>
+                <button type="submit" class="btn btn-primary btn-block">Desbloquear Panel</button>
+            </form>
+            <p id="pinError" class="pin-error hidden">PIN incorrecto. Intenta nuevamente.</p>
+        </div>
+    </div>
+
+    <!-- BARRA DE NAVEGACIÓN SUPERIOR -->
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <div class="brand">
+                <img src="logo.svg" alt="RentaPro" class="brand-logo">
+                <div>
+                    <h1 id="headerDespachoName" class="brand-title">RentaPro Contable</h1>
+                    <span id="headerContadorName" class="brand-subtitle">Control de Declaraciones & Honorarios</span>
+                </div>
+            </div>
+
+            <nav class="main-nav" aria-label="Navegación principal">
+                <button type="button" class="nav-tab active" data-view="servicios">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    <span>Servicios y Renta</span>
+                </button>
+                <button type="button" class="nav-tab" data-view="clientes">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <span>Directorio Clientes</span>
+                </button>
+            </nav>
+
+            <div class="topbar-actions">
+                <button type="button" id="btnChangePin" class="btn btn-ghost btn-icon-only" title="Cambiar PIN de seguridad">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+                </button>
+                <button type="button" id="btnLockApp" class="btn btn-ghost btn-icon-only hidden" title="Bloquear pantalla">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </button>
+                <button type="button" id="btnNuevoServicioTop" class="btn btn-primary">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Nuevo Servicio</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ALERTA DE CONFIGURACIÓN SUPABASE -->
+    <div id="configWarningBanner" class="container hidden">
+        <div class="alert-banner alert-warning">
+            <strong>Configuración pendiente:</strong> Edita el archivo <code>config.js</code> y coloca tu <code>SUPABASE_URL</code> y <code>SUPABASE_ANON_KEY</code> para conectar tu base de datos en tiempo real.
+        </div>
+    </div>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="container main-content">
+
+        <!-- ================================================================ -->
+        <!-- VISTA 1: PANEL DE SERVICIOS Y DECLARACIONES DE RENTA              -->
+        <!-- ================================================================ -->
+        <section id="viewServicios" class="view-section active">
+
+            <!-- KPI DASHBOARD SUPERIOR -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Total Servicios</span>
+                        <span class="kpi-icon kpi-icon-slate">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        </span>
+                    </div>
+                    <div class="kpi-value" id="kpiTotalServicios">0</div>
+                    <div class="kpi-sub" id="kpiAnioLabel">Todos los años</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Operación (Pend. / Comp.)</span>
+                        <span class="kpi-icon kpi-icon-blue">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                        </span>
+                    </div>
+                    <div class="kpi-value">
+                        <span id="kpiPendientes" class="text-amber">0</span>
+                        <span class="kpi-divider">/</span>
+                        <span id="kpiCompletados" class="text-emerald">0</span>
+                    </div>
+                    <div class="kpi-sub" id="kpiProgresoTexto">0% completado</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Honorarios Pactados</span>
+                        <span class="kpi-icon kpi-icon-navy">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        </span>
+                    </div>
+                    <div class="kpi-value" id="kpiHonorariosTotales">$0</div>
+                    <div class="kpi-sub">Facturación proyectada</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Total Cobrado</span>
+                        <span class="kpi-icon kpi-icon-emerald">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        </span>
+                    </div>
+                    <div class="kpi-value text-emerald" id="kpiTotalCobrado">$0</div>
+                    <div class="kpi-sub">Recaudo efectivo</div>
+                </div>
+
+                <div class="kpi-card kpi-card-highlight">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Cartera por Cobrar</span>
+                        <span class="kpi-icon kpi-icon-red">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        </span>
+                    </div>
+                    <div class="kpi-value text-red" id="kpiSaldoPendiente">$0</div>
+                    <div class="kpi-sub" id="kpiClientesDeben">0 servicios con saldo</div>
+                </div>
+            </div>
+
+            <!-- BARRA DE BÚSQUEDA, FILTROS Y EXPORTACIÓN -->
+            <div class="toolbar-card">
+                <div class="toolbar-top">
+                    <div class="search-box">
+                        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="searchServiciosInput" placeholder="Buscar por nombre, cédula/NIT, últimos dígitos, radicado o año...">
+                    </div>
+
+                    <div class="toolbar-controls">
+                        <select id="filterAnioSelect" class="form-select" aria-label="Filtrar por año gravable">
+                            <option value="todos">Todos los años</option>
+                        </select>
+
+                        <button type="button" id="btnExportarCSV" class="btn btn-outline" title="Descargar reporte en Excel/CSV">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <span>Exportar CSV</span>
+                        </button>
+
+                        <button type="button" id="btnImprimirReporte" class="btn btn-outline hide-mobile" title="Imprimir o guardar en PDF">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                            <span>Imprimir</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PÍLDORAS DE FILTRO RÁPIDO -->
+                <div class="filter-pills" id="quickFilterPills">
+                    <button type="button" class="pill active" data-filter="todos">Todos <span class="pill-count" id="countTodos">0</span></button>
+                    <button type="button" class="pill" data-filter="pendientes_hacer">Pendientes por hacer <span class="pill-count" id="countPendientesHacer">0</span></button>
+                    <button type="button" class="pill" data-filter="completados">Completados <span class="pill-count" id="countCompletados">0</span></button>
+                    <button type="button" class="pill" data-filter="deben">Deben / Saldo pendiente <span class="pill-count" id="countDeben">0</span></button>
+                    <button type="button" class="pill" data-filter="pagados">Pagados <span class="pill-count" id="countPagados">0</span></button>
+                </div>
+            </div>
+
+            <!-- LISTADO DE SERVICIOS: TABLA EN PC + TARJETAS EN MÓVIL -->
+            <div class="data-container">
+                <div id="loadingServicios" class="state-box">
+                    <div class="spinner"></div>
+                    <p>Cargando declaraciones y servicios contables...</p>
+                </div>
+
+                <div id="emptyServicios" class="state-box hidden">
+                    <p class="state-title">No se encontraron servicios con los filtros actuales</p>
+                    <p class="state-desc">Prueba limpiando la búsqueda o registra una nueva declaración de renta.</p>
+                    <button type="button" id="btnEmptyNuevoServicio" class="btn btn-primary">+ Registrar Servicio</button>
+                </div>
+
+                <!-- Vista Escritorio (Tabla con cabecera fija) -->
+                <div class="table-wrapper desktop-only" id="serviciosTableWrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Cliente / Documento</th>
+                                <th>Servicio y Año</th>
+                                <th>Vencimiento</th>
+                                <th>Estado Servicio</th>
+                                <th class="text-right">Honorarios</th>
+                                <th class="text-right">Abonado / Saldo</th>
+                                <th>Estado Pago</th>
+                                <th class="text-right">Acciones Rápidas</th>
+                            </tr>
+                        </thead>
+                        <tbody id="serviciosTableBody"></tbody>
+                    </table>
+                </div>
+
+                <!-- Vista Móvil (Tarjetas táctiles) -->
+                <div class="mobile-cards-list mobile-only" id="serviciosMobileList"></div>
+            </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VISTA 2: DIRECTORIO DE CLIENTES                                  -->
+        <!-- ================================================================ -->
+        <section id="viewClientes" class="view-section hidden">
+            <div class="section-header-bar">
+                <div>
+                    <h2 class="section-title">Directorio de Clientes</h2>
+                    <p class="section-subtitle">Consulta datos de contacto, últimos dígitos tributarios e historial completo por contribuyente.</p>
+                </div>
+                <button type="button" id="btnNuevoCliente" class="btn btn-primary">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Nuevo Cliente</span>
+                </button>
+            </div>
+
+            <div class="toolbar-card">
+                <div class="search-box">
+                    <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="search" id="searchClientesInput" placeholder="Buscar cliente por nombre, cédula/NIT, últimos 2 dígitos, teléfono o correo...">
+                </div>
+            </div>
+
+            <div class="data-container">
+                <div id="emptyClientes" class="state-box hidden">
+                    <p class="state-title">Aún no hay clientes registrados</p>
+                    <p class="state-desc">Crea tu primer cliente para asociarle declaraciones de renta y llevar su cartera.</p>
+                </div>
+
+                <div class="table-wrapper desktop-only" id="clientesTableWrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Cliente</th>
+                                <th>Cédula / NIT</th>
+                                <th>Últ. Dígitos</th>
+                                <th>WhatsApp / Teléfono</th>
+                                <th>Correo</th>
+                                <th class="text-center">Servicios</th>
+                                <th class="text-right">Saldo Pendiente</th>
+                                <th class="text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientesTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="mobile-cards-list mobile-only" id="clientesMobileList"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- BOTÓN FLOTANTE MÓVIL -->
+    <button type="button" id="fabNuevoServicio" class="fab-mobile mobile-only" aria-label="Nuevo Servicio">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+
+    <!-- ==================================================================== -->
+    <!-- MODAL 1: CREAR / EDITAR SERVICIO CONTABLE                            -->
+    <!-- ==================================================================== -->
+    <div id="modalServicio" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalServicioTitle">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <h3 id="modalServicioTitle">Nuevo Servicio / Declaración</h3>
+                <button type="button" class="modal-close" data-close-modal="modalServicio">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="formServicio">
+                    <input type="hidden" id="srvId">
+                    <input type="hidden" id="srvClienteId">
+
+                    <!-- Buscador Autocompletado de Cliente -->
+                    <div class="form-group autocomplete-wrapper">
+                        <label for="srvClienteSearch">Cliente (Nombre o Cédula/NIT) <span class="req">*</span></label>
+                        <div class="input-with-badge">
+                            <input type="text" id="srvClienteSearch" placeholder="Escribe para buscar cliente o crear uno nuevo..." autocomplete="off" required>
+                            <span id="srvClienteSelectedTag" class="selected-client-tag hidden">Seleccionado</span>
+                        </div>
+                        <div id="clienteAutocompleteList" class="autocomplete-dropdown hidden"></div>
+                    </div>
+
+                    <!-- Sub-formulario rápido para crear cliente nuevo sin salir -->
+                    <div id="quickNewClientBox" class="quick-client-panel hidden">
+                        <div class="quick-client-header">
+                            <strong>Registrar Nuevo Cliente Rápido</strong>
+                            <button type="button" id="btnCancelQuickClient" class="btn-link">Cancelar</button>
+                        </div>
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label for="quickCliNombre">Nombre Completo / Razón Social <span class="req">*</span></label>
+                                <input type="text" id="quickCliNombre" placeholder="Ej. María Fernanda Gómez">
+                            </div>
+                            <div class="form-group">
+                                <label for="quickCliDoc">Cédula o NIT <span class="req">*</span></label>
+                                <input type="text" id="quickCliDoc" placeholder="Ej. 1037654321">
+                            </div>
+                            <div class="form-group">
+                                <label for="quickCliTel">Teléfono / WhatsApp</label>
+                                <input type="tel" id="quickCliTel" placeholder="Ej. 3001234567">
+                            </div>
+                            <div class="form-group">
+                                <label for="quickCliCorreo">Correo Electrónico</label>
+                                <input type="email" id="quickCliCorreo" placeholder="cliente@correo.com">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="srvTipo">Tipo de Servicio <span class="req">*</span></label>
+                            <input type="text" id="srvTipo" list="tiposServicioSugeridos" value="Declaración de Renta" required>
+                            <datalist id="tiposServicioSugeridos">
+                                <option value="Declaración de Renta">
+                                <option value="Información Exógena">
+                                <option value="Certificado de Ingresos">
+                                <option value="Declaración de IVA">
+                                <option value="Retención en la Fuente">
+                                <option value="Actualización RUT">
+                                <option value="Asesoría Tributaria">
+                            </datalist>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="srvAnio">Año Gravable <span class="req">*</span></label>
+                            <input type="number" id="srvAnio" min="2015" max="2035" value="2025" required>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label for="srvVencimiento">Fecha Vencimiento</label>
+                            <input type="date" id="srvVencimiento">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="srvEstadoServicio">Estado del Trámite</label>
+                            <select id="srvEstadoServicio">
+                                <option value="pendiente">Pendiente</option>
+                                <option value="en_proceso">En proceso</option>
+                                <option value="completado">Completado / Presentado</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="srvRadicado">N° Radicado / Formulario</label>
+                            <input type="text" id="srvRadicado" placeholder="Opcional (ej. 91000...)">
+                        </div>
+                    </div>
+
+                    <hr class="form-divider">
+                    <h4 class="form-section-title">Control de Honorarios y Pago</h4>
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label for="srvHonorarios">Valor Honorarios ($) <span class="req">*</span></label>
+                            <input type="number" id="srvHonorarios" min="0" step="1000" placeholder="250000" required>
+                        </div>
+
+                        <div class="form-group" id="groupAbonoInicial">
+                            <label for="srvAbonoInicial">Abono Inicial / Pagado ($)</label>
+                            <input type="number" id="srvAbonoInicial" min="0" step="1000" value="0">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="srvMetodoPago">Método de Pago</label>
+                            <select id="srvMetodoPago">
+                                <option value="Transferencia / Nequi / Bancolombia">Transferencia / Nequi / Bancolombia</option>
+                                <option value="Efectivo">Efectivo</option>
+                                <option value="Llave Bre-B">Llave Bre-B</option>
+                                <option value="Tarjeta / Datáfono">Tarjeta / Datáfono</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="srvObservaciones">Observaciones / Documentos pendientes</label>
+                        <textarea id="srvObservaciones" rows="2" placeholder="Ej. Falta certificado bancario Bancolombia y extracto fondo de pensiones..."></textarea>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" id="btnEliminarServicio" class="btn btn-danger-outline hidden">Eliminar</button>
+                        <div class="modal-footer-right">
+                            <button type="button" class="btn btn-ghost" data-close-modal="modalServicio">Cancelar</button>
+                            <button type="submit" id="btnGuardarServicio" class="btn btn-primary">Guardar Servicio</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================================================================== -->
+    <!-- MODAL 2: GESTIÓN DE PAGOS Y ABONOS DE UN SERVICIO                    -->
+    <!-- ==================================================================== -->
+    <div id="modalPagos" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalPagosTitle">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 id="modalPagosTitle">Control de Pagos y Abonos</h3>
+                <button type="button" class="modal-close" data-close-modal="modalPagos">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="payment-summary-box">
+                    <div class="payment-client-name" id="pagoClienteNombre">Cliente</div>
+                    <div class="payment-service-info" id="pagoServicioDetalle">Declaración de Renta 2025</div>
+                    <div class="payment-numbers">
+                        <div>
+                            <span>Honorarios</span>
+                            <strong id="pagoTotalHonorarios">$0</strong>
+                        </div>
+                        <div>
+                            <span>Pagado</span>
+                            <strong class="text-emerald" id="pagoTotalAbonado">$0</strong>
+                        </div>
+                        <div>
+                            <span>Saldo</span>
+                            <strong class="text-red" id="pagoSaldoRestante">$0</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botón 1 clic para saldar totalidad -->
+                <div id="boxSaldarCompleto" class="saldar-banner">
+                    <button type="button" id="btnSaldarTotalidad" class="btn btn-emerald btn-block">
+                        ✓ Marcar Pagado en su Totalidad (<span id="montoSaldarBtn">$0</span>)
+                    </button>
+                </div>
+
+                <!-- Formulario para registrar abono parcial -->
+                <form id="formNuevoAbono" class="abono-form">
+                    <input type="hidden" id="pagoServicioId">
+                    <h4 class="form-section-title">Registrar Nuevo Abono</h4>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="abonoMonto">Monto del Abono ($) <span class="req">*</span></label>
+                            <input type="number" id="abonoMonto" min="1" step="1000" required placeholder="100000">
+                        </div>
+                        <div class="form-group">
+                            <label for="abonoMetodo">Medio de Pago</label>
+                            <select id="abonoMetodo">
+                                <option value="Transferencia / Nequi / Bancolombia">Transferencia / Nequi / Bancolombia</option>
+                                <option value="Efectivo">Efectivo</option>
+                                <option value="Llave Bre-B">Llave Bre-B</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="abonoNota">Nota del abono (opcional)</label>
+                        <input type="text" id="abonoNota" placeholder="Ej. Anticipo 50% para iniciar revisión">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">+ Registrar Abono</button>
+                </form>
+
+                <!-- Historial de abonos realizados -->
+                <div class="abonos-history-section">
+                    <h4 class="form-section-title">Historial de Pagos Registrados</h4>
+                    <div id="listaAbonosServicio" class="abonos-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================================================================== -->
+    <!-- MODAL 3: CREAR / EDITAR CLIENTE                                      -->
+    <!-- ==================================================================== -->
+    <div id="modalCliente" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalClienteTitle">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 id="modalClienteTitle">Nuevo Cliente</h3>
+                <button type="button" class="modal-close" data-close-modal="modalCliente">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="formCliente">
+                    <input type="hidden" id="cliId">
+                    <div class="form-group">
+                        <label for="cliNombre">Nombre Completo o Razón Social <span class="req">*</span></label>
+                        <input type="text" id="cliNombre" required placeholder="Ej. Carlos Andrés Restrepo">
+                    </div>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="cliDocumento">Cédula o NIT <span class="req">*</span></label>
+                            <input type="text" id="cliDocumento" required placeholder="Ej. 71789456">
+                        </div>
+                        <div class="form-group">
+                            <label for="cliTelefono">Teléfono / WhatsApp</label>
+                            <input type="tel" id="cliTelefono" placeholder="Ej. 3001234567">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cliCorreo">Correo Electrónico</label>
+                        <input type="email" id="cliCorreo" placeholder="correo@ejemplo.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="cliNotas">Notas Tributarias del Cliente</label>
+                        <textarea id="cliNotas" rows="3" placeholder="Ej. Clave firma electrónica DIAN, régimen simple, observaciones generales..."></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" id="btnEliminarCliente" class="btn btn-danger-outline hidden">Eliminar Cliente</button>
+                        <div class="modal-footer-right">
+                            <button type="button" class="btn btn-ghost" data-close-modal="modalCliente">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">Guardar Cliente</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================================================================== -->
+    <!-- MODAL 4: EXPEDIENTE E HISTORIAL COMPLETO DEL CLIENTE                 -->
+    <!-- ==================================================================== -->
+    <div id="modalHistorialCliente" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <div>
+                    <h3 id="histClienteNombre">Expediente del Cliente</h3>
+                    <span id="histClienteMeta" class="modal-subtitle">CC 000000 • Últimos dígitos: 00</span>
+                </div>
+                <button type="button" class="modal-close" data-close-modal="modalHistorialCliente">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="client-profile-bar">
+                    <div id="histClienteContacto" class="client-contact-info"></div>
+                    <div class="client-profile-actions">
+                        <button type="button" id="btnHistNuevoServicio" class="btn btn-primary btn-sm">+ Nuevo Servicio</button>
+                        <button type="button" id="btnHistEditarCliente" class="btn btn-outline btn-sm">Editar Datos</button>
+                    </div>
+                </div>
+
+                <div id="histClienteNotasBox" class="client-notes-box hidden"></div>
+
+                <div class="client-kpis-mini">
+                    <div><span>Servicios Totales</span><strong id="histTotalServicios">0</strong></div>
+                    <div><span>Total Facturado</span><strong id="histTotalFacturado">$0</strong></div>
+                    <div><span>Total Pagado</span><strong class="text-emerald" id="histTotalPagado">$0</strong></div>
+                    <div><span>Saldo Pendiente</span><strong class="text-red" id="histSaldoPendiente">$0</strong></div>
+                </div>
+
+                <h4 class="form-section-title" style="margin-top: 1rem;">Historial de Declaraciones y Servicios</h4>
+                <div id="histServiciosLista" class="hist-services-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================================================================== -->
+    <!-- MODAL 5: CONFIGURAR / ACTUALIZAR PIN DE SEGURIDAD                    -->
+    <!-- ==================================================================== -->
+    <div id="modalCambiarPin" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalCambiarPinTitle">
+        <div class="modal-dialog" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3 id="modalCambiarPinTitle">PIN de Seguridad</h3>
+                <button type="button" class="modal-close" data-close-modal="modalCambiarPin">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="formCambiarPin">
+                    <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+                        Actualiza el código numérico para bloquear y proteger el acceso a tu panel contable.
+                    </p>
+                    <div class="form-group" id="groupPinActual">
+                        <label for="pinActualInput">PIN Actual <span class="req">*</span></label>
+                        <input type="password" id="pinActualInput" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
+                    </div>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="pinNuevoInput">Nuevo PIN (4 a 8 dígitos) <span class="req">*</span></label>
+                            <input type="password" id="pinNuevoInput" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="••••" autocomplete="off" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="pinConfirmarInput">Confirmar Nuevo PIN <span class="req">*</span></label>
+                            <input type="password" id="pinConfirmarInput" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="••••" autocomplete="off" required>
+                        </div>
+                    </div>
+                    <p id="modalPinError" class="pin-error hidden" style="margin-top:0;margin-bottom:12px;"></p>
+                    <div class="modal-footer">
+                        <button type="button" id="btnDesactivarPin" class="btn btn-danger-outline btn-sm">Desactivar PIN</button>
+                        <div class="modal-footer-right">
+                            <button type="button" class="btn btn-ghost" data-close-modal="modalCambiarPin">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">Guardar PIN</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST DE NOTIFICACIONES -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
